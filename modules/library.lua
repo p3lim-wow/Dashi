@@ -29,21 +29,21 @@ Optionally provide an extra fallback `index` function, which will be called like
 
 Included are all meta methods from the [`table` library](https://warcraft.wiki.gg/wiki/Lua_functions#Table_library), as well as a few extra handy methods:
 
-- `tbl:merge(t)` merges (and returns) the table with the supplied table `t`
+- `tbl:merge(t)` merges the supplied table `t` into the table by key (recursively), then returns it
     - can also be used by using an addition arithmetic metamethod
 - `tbl:random()` returns a random value from the table
 - `tbl:copy(shallow)` creates and returns a copy of the table
-
-It's also possible to add extra meta methods by supplying mixins through the variable argument.
 
 Example usage:
 
 ```lua
 local t = namespace:T{'one', 'two'}
 t:insert('three')
-t:size() --> 3
-t:contains('four') --> false
-t + {'five', 'six'} --> {'one', 'two', 'three', 'five', 'six'}
+t:count() --> 3
+t:concat(', ') --> 'one, two, three'
+
+local n = namespace:T{one = 1, two = 2}
+n + {three = 3} --> {one = 1, two = 2, three = 3}
 ```
 --]=]
 do
