@@ -15,17 +15,28 @@ end)
 local eventMixin = {}
 
 local IsEventValid, IsUnitEventValid, IsEventUnitValid; do
+	local validateEvent
 	if namespace:IsRetail() then
-		IsEventValid = C_EventUtils.IsEventValid
+		validateEvent = C_EventUtils.IsEventValid
 	else
 		local eventValidator = CreateFrame('Frame')
-		function IsEventValid(event)
+		function validateEvent(event)
 			local isValid = pcall(eventValidator.RegisterEvent, eventValidator, event)
 			if isValid then
 				eventValidator:UnregisterEvent(event)
 			end
 			return isValid
 		end
+	end
+
+	-- event validity doesn't change during a session, and this is queried for every missing key
+	-- lookup on the namespace (see __index below), so cache the results
+	local validEvents = {}
+	function IsEventValid(event)
+		if validEvents[event] == nil then
+			validEvents[event] = validateEvent(event)
+		end
+		return validEvents[event]
 	end
 
 	local unitEventValidator = CreateFrame('Frame')
@@ -55,9 +66,23 @@ end
 do -- regular events
 	local eventCallbacks = {}
 
+	-- internal dispatch without argument validation, used for events fired by the game
+	local function triggerEvent(event, ...)
+		local callbacksForEvent = eventCallbacks[event]
+		if callbacksForEvent then
+			for _, data in next, callbacksForEvent do
+				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
+				if success and ret then
+					-- callbacks can unregister themselves by returning truthy,
+					eventMixin.UnregisterEvent(data.owner, event, data.callback)
+				end
+			end
+		end
+	end
+
 	local eventHandler = CreateFrame('Frame')
 	eventHandler:SetScript('OnEvent', function(_, event, ...)
-		eventMixin:TriggerEvent(event, ...)
+		triggerEvent(event, ...)
 	end)
 
 	--[[ namespace.eventMixin:RegisterEvent(_event_, _callback_) ![](https://img.shields.io/badge/function-blue)
@@ -158,21 +183,27 @@ do -- regular events
 		namespace:ArgCheck(event, 1, 'string')
 		namespace:ArgAssert(IsEventValid(event), 1, 'invalid event')
 
-		local callbacksForEvent = eventCallbacks[event]
-		if callbacksForEvent then
-			for _, data in next, callbacksForEvent do
-				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
-				if success and ret then
-					-- callbacks can unregister themselves by returning truthy,
-					eventMixin.UnregisterEvent(data.owner, event, data.callback)
-				end
-			end
-		end
+		triggerEvent(event, ...)
 	end
 end
 
 do -- unit events
 	local unitEventCallbacks = {}
+
+	-- internal dispatch without argument validation, used for events fired by the game
+	local function triggerUnitEvent(event, unit, ...)
+		local callbackEventsForUnit = unitEventCallbacks[unit]
+		local callbacksForUnitEvent = callbackEventsForUnit and callbackEventsForUnit[event]
+		if callbacksForUnitEvent then
+			for _, data in next, callbacksForUnitEvent do
+				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
+				if success and ret then
+					-- callbacks can unregister themselves by returning truthy
+					eventMixin.UnregisterUnitEvent(data.owner, event, unit, data.callback)
+				end
+			end
+		end
+	end
 
 	-- separate event handler for each unit, for easier tracking
 	local unitEventHandlers = {}
@@ -180,7 +211,7 @@ do -- unit events
 		if not unitEventHandlers[unit] then
 			local unitEventHandler = CreateFrame('Frame')
 			unitEventHandler:SetScript('OnEvent', function(_, event, ...)
-				eventMixin:TriggerUnitEvent(event, unit, ...)
+				triggerUnitEvent(event, unit, ...)
 			end)
 			unitEventHandlers[unit] = unitEventHandler
 		end
@@ -335,17 +366,7 @@ do -- unit events
 		namespace:ArgAssert(IsEventUnitValid(unit), 2, 'invalid unit')
 		namespace:ArgAssert(IsUnitEventValid(event, unit), 2, "event '" .. event .. "' is invalid for the unit '" .. unit .. "'")
 
-		local callbackEventsForUnit = unitEventCallbacks[unit]
-		local callbacksForUnitEvent = callbackEventsForUnit and callbackEventsForUnit[event]
-		if callbacksForUnitEvent then
-			for _, data in next, callbacksForUnitEvent do
-				local success, ret = xpcall(data.callback, geterrorhandler(), data.owner, ...)
-				if success and ret then
-					-- callbacks can unregister themselves by returning truthy
-					eventMixin.UnregisterUnitEvent(data.owner, event, unit, data.callback)
-				end
-			end
-		end
+		triggerUnitEvent(event, unit, ...)
 	end
 end
 
