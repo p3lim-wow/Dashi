@@ -18,7 +18,7 @@ function namespace:SetOption(key, value)
 	namespace:Assert(namespace:AreOptionsLoaded(), "options aren't loaded")
 	namespace:ArgAssert(_G[self.registeredVariables][key] ~= nil, 1, "key doesn't exist")
 
-	_G[self.registeredVariables][key] = value -- this circumvents the setting system, bad?
+	_G[self.registeredVariables][key] = value
 	namespace:TriggerOptionCallback(key, value)
 end
 

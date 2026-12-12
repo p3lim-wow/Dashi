@@ -4,10 +4,6 @@ local function onSettingChanged(setting, value)
 	namespace:TriggerOptionCallback(setting.variableKey, value)
 end
 
--- local function onOptionChanged(setting, value)
--- 	setting:SetValue(value, true)
--- end
-
 local createCanvas; do
 	local canvasMixin = {}
 	function canvasMixin:SetDefaultsHandler(callback)
@@ -113,10 +109,6 @@ local function registerSetting(category, savedvariable, info)
 
 	-- callback when settings change something
 	setting:SetValueChangedCallback(onSettingChanged)
-
-	-- callback when we change settings elsewhere
-	-- TODO: reconsider this usecase
-	-- namespace:RegisterOptionCallback(info.key, GenerateClosure(onOptionChanged, setting))
 
 	-- trigger load callback
 	namespace:TriggerOptionCallback(info.key, setting:GetValue())
