@@ -15,26 +15,12 @@ end)
 local eventMixin = {}
 
 local IsEventValid, IsUnitEventValid, IsEventUnitValid; do
-	local validateEvent
-	if namespace:IsRetail() then
-		validateEvent = C_EventUtils.IsEventValid
-	else
-		local eventValidator = CreateFrame('Frame')
-		function validateEvent(event)
-			local isValid = pcall(eventValidator.RegisterEvent, eventValidator, event)
-			if isValid then
-				eventValidator:UnregisterEvent(event)
-			end
-			return isValid
-		end
-	end
-
 	-- event validity doesn't change during a session, and this is queried for every missing key
 	-- lookup on the namespace (see __index below), so cache the results
 	local validEvents = {}
 	function IsEventValid(event)
 		if validEvents[event] == nil then
-			validEvents[event] = validateEvent(event)
+			validEvents[event] = C_EventUtils.IsEventValid(event)
 		end
 		return validEvents[event]
 	end
