@@ -426,7 +426,7 @@ function namespace:RegisterOptionCallback(key, callback)
 	table.insert(self.settingsCallbacks[key], callback)
 end
 
---[[ namespace:TriggerOptionCallbacks(_key_, _value_) ![](https://img.shields.io/badge/function-blue)
+--[[ namespace:TriggerOptionCallback(_key_, _value_) ![](https://img.shields.io/badge/function-blue)
 Trigger all registered option callbacks for the given `key`, supplying the `value`.
 --]]
 function namespace:TriggerOptionCallback(key, value)
