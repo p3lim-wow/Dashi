@@ -373,7 +373,7 @@ do -- unit events
 		end
 	end
 
-	--[[ namespace.eventMixin:TriggerEvent(_event_, _unit_[, _..._]) ![](https://img.shields.io/badge/function-blue)
+	--[[ namespace.eventMixin:TriggerUnitEvent(_event_, _unit_[, _..._]) ![](https://img.shields.io/badge/function-blue)
 	Manually trigger the [`unit`](https://warcraft.wiki.gg/wiki/UnitToken)-specific `event` (with optional arguments) on all registered callbacks.  
 	If the callback returns truthy it will be unregistered.
 	--]]
@@ -432,7 +432,7 @@ setmetatable(namespace, {
 			Usage:
 			```lua
 			function namespace:OnLogout()
-			    -- player has logged in!
+			    -- player is logging out!
 			end
 			```
 			--]]
