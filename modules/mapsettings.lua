@@ -161,7 +161,7 @@ end
 Registers a set of `settings` to inject into the world map tracking menu.  
 The values will be stored by the `settings`' objects' `key` in `savedvariables`.
 
-The `settings` object is identical to the one for [namespace:RegisterSetting()](#namespaceregistersettingssavedvariables-settings-).
+The `settings` object is identical to the one for [namespace:RegisterSettings()](#namespaceregistersettingssavedvariables-settings-).
 --]]
 function namespace:RegisterMapSettings(savedvariable, settings)
 	namespace:ArgCheck(savedvariable, 1, 'string')
