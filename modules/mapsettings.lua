@@ -131,6 +131,10 @@ local function menuTooltip(button, element)
 	tooltip:Show()
 end
 
+local function isRequirementEnabled(setting)
+	return not not namespace:GetOption(setting.requires)
+end
+
 local function attachNewFeature(seen, key, button)
 	-- replicate the "new" filters in MENU_WORLD_MAP_TRACKING, but anchor to the button since
 	-- not all element types have a checkbox texture to anchor to
@@ -182,6 +186,11 @@ local function registerMapSettings(savedvariable, settings)
 				element:SetOnLeave(namespace.HideTooltip)
 			end
 
+			if setting.requires then
+				-- toggles refresh the menu when clicked, so this updates live
+				element:SetEnabled(GenerateClosure(isRequirementEnabled, setting))
+			end
+
 			if newKeys[setting.key] then
 				element:AddInitializer(GenerateClosure(attachNewFeature, seen, setting.key))
 			end
@@ -193,18 +202,20 @@ end
 Registers a set of `settings` to inject into the world map tracking menu.  
 The values will be stored by the `settings`' objects' `key` in `savedvariables`.
 
-The `settings` object is identical to the one for [namespace:RegisterSettings()](#namespaceregistersettingssavedvariables-settings-).
+The `settings` object is identical to the one for [namespace:RegisterSettings()](#namespaceregistersettingssavedvariables-settings-), except `parent` is ignored since menus can't indent elements.
 --]]
 function namespace:RegisterMapSettings(savedvariable, settings)
 	namespace:ArgCheck(savedvariable, 1, 'string')
 	namespace:ArgCheck(settings, 2, 'table')
 
 	-- validate up front, the settings aren't registered until the addon has loaded
+	local types = {}
 	for _, setting in next, settings do
 		namespace:ArgCheck(setting.key, 2, 'string')
 		namespace:ArgCheck(setting.title, 2, 'string')
 		namespace:ArgCheck(setting.type, 2, 'string')
 		namespace:ArgCheck(setting.tooltip, 2, 'string|nil')
+		namespace:ArgCheck(setting.requires, 2, 'string|nil')
 		namespace:ArgAssert(setting.default ~= nil, 2, "setting '%s' must have a default", setting.key)
 		namespace:ArgAssert(not not createElement[setting.type], 2, "setting '%s' has invalid type '%s'", setting.key, setting.type)
 
@@ -215,6 +226,15 @@ function namespace:RegisterMapSettings(savedvariable, settings)
 			namespace:ArgCheck(setting.valueFormat, 2, 'string|function|nil')
 		elseif setting.type == 'menu' then
 			namespace:ArgCheck(setting.options, 2, 'table')
+		end
+
+		types[setting.key] = setting.type
+	end
+
+	-- dependencies can point at settings defined later in the list
+	for _, setting in next, settings do
+		if setting.requires then
+			namespace:ArgAssert(types[setting.requires] == 'toggle', 2, "setting '%s' can't depend on a missing or non-toggle setting '%s'", setting.key, setting.requires)
 		end
 	end
 
