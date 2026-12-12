@@ -61,6 +61,16 @@ local function defaultSliderFormatter(value)
 	return value
 end
 
+local function getSliderFormatter(valueFormat)
+	if type(valueFormat) == 'string' then
+		return GenerateClosure(formatCustom, valueFormat)
+	elseif type(valueFormat) == 'function' then
+		return valueFormat
+	else
+		return defaultSliderFormatter
+	end
+end
+
 local function registerSetting(category, savedvariable, info)
 	namespace:ArgCheck(info.key, 3, 'string')
 	namespace:ArgCheck(info.title, 3, 'string')
@@ -80,13 +90,7 @@ local function registerSetting(category, savedvariable, info)
 		namespace:ArgCheck(info.valueFormat, 3, 'string|function|nil')
 
 		local options = Settings.CreateSliderOptions(info.minValue, info.maxValue, info.valueStep or 1)
-		if type(info.valueFormat) == 'string' then
-			options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, GenerateClosure(formatCustom, info.valueFormat))
-		elseif type(info.valueFormat) == 'function' then
-			options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, info.valueFormat)
-		else
-			options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, defaultSliderFormatter)
-		end
+		options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, getSliderFormatter(info.valueFormat))
 
 		initializer = Settings.CreateSlider(category, setting, options, info.tooltip)
 	elseif info.type == 'menu' then
