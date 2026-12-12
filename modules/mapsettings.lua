@@ -203,9 +203,12 @@ Registers a set of `settings` to inject into the world map tracking menu.
 The values will be stored by the `settings`' objects' `key` in `savedvariables`.
 
 The `settings` object is identical to the one for [namespace:RegisterSettings()](#namespaceregistersettingssavedvariables-settings-), except `parent` is ignored since menus can't indent elements.
+
+If used together with `namespace:RegisterSettings()`, the `savedvariable` must be the same.
 --]]
 function namespace:RegisterMapSettings(savedvariable, settings)
 	namespace:ArgCheck(savedvariable, 1, 'string')
+	namespace:ArgAssert(not self.registeredVariables or self.registeredVariables == savedvariable, 1, "savedvariable must match the one used for settings")
 	namespace:ArgCheck(settings, 2, 'table')
 
 	-- validate up front, the settings aren't registered until the addon has loaded
