@@ -85,7 +85,6 @@ end
 Returns the ID of the current map/zone the player is located in.
 --]]
 function namespace:GetPlayerMapID()
-	-- TODO: maybe use HBD data if it's available
 	return C_Map.GetBestMapForUnit('player') or -1
 end
 
