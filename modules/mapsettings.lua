@@ -34,7 +34,7 @@ local function createSlider(root, name, getter, setter, minValue, maxValue, step
 		slider:SetSize(150, 25)
 		slider:RegisterCallback('OnValueChanged', setter, frame)
 		slider:Init(getter(), minValue, maxValue, (maxValue - minValue) / steps, {
-			[MinimalSliderWithSteppersMixin.Label.Right] = formatter or defaultSliderFormatter
+			[MinimalSliderWithSteppersMixin.Label.Right] = formatter
 		})
 		frame.slider = slider -- ref for resetter
 
