@@ -24,7 +24,7 @@ local function resetSlider(frame)
 	frame.slider:Release()
 end
 
-local function createSlider(root, name, getter, setter, minValue, maxValue, steps, formatter)
+local function createSlider(root, name, getter, setter, minValue, maxValue, valueStep, formatter)
 	local element = root:CreateButton(name)
 	local subMenu = element:CreateFrame()
 	subMenu:AddResetter(resetSlider)
@@ -33,7 +33,7 @@ local function createSlider(root, name, getter, setter, minValue, maxValue, step
 		slider:SetPoint('TOPLEFT', 0, -1)
 		slider:SetSize(150, 25)
 		slider:RegisterCallback('OnValueChanged', setter, frame)
-		slider:Init(getter(), minValue, maxValue, (maxValue - minValue) / steps, {
+		slider:Init(getter(), minValue, maxValue, (maxValue - minValue) / valueStep, {
 			[MinimalSliderWithSteppersMixin.Label.Right] = formatter
 		})
 		frame.slider = slider -- ref for resetter
