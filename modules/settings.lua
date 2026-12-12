@@ -131,10 +131,6 @@ local getSeenSettings; do
 	function getSeenSettings(savedvariable)
 		local state = seenStates[savedvariable]
 		if not state then
-			if not _G[savedvariable] then
-				_G[savedvariable] = {}
-			end
-
 			local seen = _G[savedvariable]._seen
 			local markSeen = not seen
 			if markSeen then
