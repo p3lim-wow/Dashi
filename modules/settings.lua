@@ -275,20 +275,7 @@ local function alwaysEnabled()
 	return true
 end
 
-local settingsCategoryID
-local function registerSettings(savedvariable, settings)
-	local categoryName = C_AddOns.GetAddOnMetadata(addonName, 'Title')
-	local category = Settings.RegisterVerticalLayoutCategory(categoryName)
-	Settings.RegisterAddOnCategory(category)
-	settingsCategoryID = category:GetID()
-
-	if not _G[savedvariable] then
-		-- for some dumb reason RegisterAddOnSetting doesn't initialize the savedvariables table
-		_G[savedvariable] = {}
-	end
-
-	local seen, markSeen = getSeenSettings(savedvariable)
-
+local function registerCategorySettings(category, savedvariable, settings, seen, markSeen)
 	local keys = {}
 	local initializers = {}
 	local dependents = {}
@@ -306,6 +293,7 @@ local function registerSettings(savedvariable, settings)
 		end
 	end
 
+	-- dependencies are resolved within the category, settings in other categories aren't visible
 	for key, requires in next, dependents do
 		-- check if there are bad dependencies
 		namespace:ArgAssert(not not keys[requires], 2, "setting '%s' can't depend on invalid setting '%s'", key, requires)
@@ -322,15 +310,28 @@ local function registerSettings(savedvariable, settings)
 		-- set "parent" setting
 		initializers[key]:SetParentInitializer(initializers[parent], alwaysEnabled)
 	end
+end
+
+local settingsCategoryID
+local function registerSettings(savedvariable, settings)
+	local categoryName = C_AddOns.GetAddOnMetadata(addonName, 'Title')
+	local category = Settings.RegisterVerticalLayoutCategory(categoryName)
+	Settings.RegisterAddOnCategory(category)
+	settingsCategoryID = category:GetID()
+
+	if not _G[savedvariable] then
+		-- for some dumb reason RegisterAddOnSetting doesn't initialize the savedvariables table
+		_G[savedvariable] = {}
+	end
+
+	local seen, markSeen = getSeenSettings(savedvariable)
+	registerCategorySettings(category, savedvariable, settings, seen, markSeen)
 
 	-- sub-categories
 	for _, info in next, namespace.settingsChildren do
 		if info.settings then
 			local child = Settings.RegisterVerticalLayoutSubcategory(category, info.name)
-			for _, setting in next, info.settings do
-				local initializer = registerSetting(child, savedvariable, setting)
-				trackNewSetting(child, initializer, seen, setting.key, markSeen)
-			end
+			registerCategorySettings(child, savedvariable, info.settings, seen, markSeen)
 		elseif info.callback then
 			local frame, canvas = createCanvas(info.name)
 			Settings.RegisterCanvasLayoutSubcategory(category, frame, info.name)
