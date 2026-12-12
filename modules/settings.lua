@@ -406,7 +406,7 @@ end
 
 --[[ namespace:RegisterSubSettings(_name_, _settings_) ![](https://img.shields.io/badge/function-blue)
 Registers a set of `settings` as a sub-category. `name` must be unique.  
-The savedvariables will be stored under the main savedvariables in a table entry named after `name`.
+The savedvariables will be stored in the main savedvariables alongside the root settings, so `key`s must be unique across all settings.
 
 The `settings` are identical to that of `namespace:RegisterSettings`.
 --]]
