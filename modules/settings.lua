@@ -116,6 +116,34 @@ local function registerSetting(category, savedvariable, info)
 	return initializer
 end
 
+local getSeenSettings; do
+	local seenStates = {}
+	function getSeenSettings(savedvariable)
+		local state = seenStates[savedvariable]
+		if not state then
+			if not _G[savedvariable] then
+				_G[savedvariable] = {}
+			end
+
+			local seen = _G[savedvariable]._seen
+			local markSeen = not seen
+			if markSeen then
+				-- we don't want to add "new" tags to a freshly installed addon, nor to existing
+				-- installs that predate tracking which settings have been seen
+				seen = {}
+				_G[savedvariable]._seen = seen
+			end
+
+			state = {seen = seen, markSeen = markSeen}
+			seenStates[savedvariable] = state
+		end
+
+		return state.seen, state.markSeen
+	end
+
+	namespace.getSeenSettings = getSeenSettings
+end
+
 local trackNewSetting; do
 	-- Blizzard's own "new" tags are driven by the global NewSettings table, but touching that
 	-- taints the game menu, so instead we hook the settings UI and show the tags ourselves
@@ -249,14 +277,7 @@ local function registerSettings(savedvariable, settings)
 		_G[savedvariable] = {}
 	end
 
-	local seen = _G[savedvariable]._seen
-	local markSeen = not seen
-	if markSeen then
-		-- we don't want to add "new" tags to a freshly installed addon, nor to existing
-		-- installs that predate tracking which settings have been seen
-		seen = {}
-		_G[savedvariable]._seen = seen
-	end
+	local seen, markSeen = getSeenSettings(savedvariable)
 
 	local keys = {}
 	local initializers = {}
