@@ -10,12 +10,12 @@ function namespace:Print(...)
 		local arg = select(index, ...)
 		-- add some colors
 		if arg == nil then
-			msg = msg .. '|cffbd0605nil|r '
+			msg = msg .. '|cff9d9d9dnil|r '
 		elseif type(arg) == 'boolean' then
 			if arg then
 				msg = msg .. '|cff08bc06' .. tostring(arg) .. '|r' .. ' '
 			else
-				msg = msg .. '|cffff0000' .. tostring(arg) .. '|r' .. ' ' -- TODO: find a new color
+				msg = msg .. '|cffff0000' .. tostring(arg) .. '|r' .. ' '
 			end
 		elseif type(arg) == 'number' then
 			msg = msg .. '|cff53c9ff' .. tostring(arg) .. '|r' .. ' '
