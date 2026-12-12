@@ -63,6 +63,8 @@ local IsEventValid, IsUnitEventValid, IsEventUnitValid; do
 	end
 end
 
+local unregisterAllUnitEvents -- defined in the unit events block
+
 do -- regular events
 	local eventCallbacks = {}
 
@@ -138,7 +140,7 @@ do -- regular events
 	end
 
 	--[[ namespace.eventMixin:UnregisterAllEvents([_callback_]) ![](https://img.shields.io/badge/function-blue)
-	Unregisters all [frame events](https://warcraft.wiki.gg/wiki/Events), or specifically from the `callback` function.
+	Unregisters all [frame events](https://warcraft.wiki.gg/wiki/Events) and [`unit`](https://warcraft.wiki.gg/wiki/UnitToken)-specific events, or specifically from the `callback` function.
 	--]]
 	function eventMixin:UnregisterAllEvents(callback)
 		namespace:ArgCheck(callback, 1, 'function|nil')
@@ -156,6 +158,8 @@ do -- regular events
 				end
 			end
 		end
+
+		unregisterAllUnitEvents(self, callback)
 	end
 
 	--[[ namespace.eventMixin:IsEventRegistered(_event_, _callback_) ![](https://img.shields.io/badge/function-blue)
@@ -316,6 +320,19 @@ do -- unit events
 
 				if not next(callbackEventsForUnit) then
 					unitEventCallbacks[unit] = nil
+				end
+			end
+		end
+	end
+
+	function unregisterAllUnitEvents(owner, callback)
+		-- used by UnregisterAllEvents
+		for unit, callbackEventsForUnit in next, unitEventCallbacks do
+			for event, callbacksForUnitEvent in next, callbackEventsForUnit do
+				for _, data in next, callbacksForUnitEvent do
+					if data.owner == owner and (not callback or data.callback == callback) then
+						owner:UnregisterUnitEvent(event, unit, data.callback)
+					end
 				end
 			end
 		end
