@@ -95,6 +95,7 @@ local function registerSetting(category, savedvariable, info)
 		initializer = Settings.CreateSlider(category, setting, options, info.tooltip)
 	elseif info.type == 'menu' then
 		namespace:ArgCheck(info.options, 3, 'table')
+
 		local options = function()
 			local container = Settings.CreateControlTextContainer()
 			for _, option in next, info.options do
@@ -107,8 +108,7 @@ local function registerSetting(category, savedvariable, info)
 	elseif info.type == 'color' then
 		initializer = Settings.CreateColorSwatch(category, setting, info.tooltip)
 	else
-		error('type is invalid') -- TODO: make this prettier
-		return
+		namespace:ArgAssert(false, 3, "setting '%s' has invalid type '%s'", info.key, info.type)
 	end
 
 	-- callback when settings change something
