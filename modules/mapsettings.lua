@@ -189,6 +189,26 @@ function namespace:RegisterMapSettings(savedvariable, settings)
 	namespace:ArgCheck(savedvariable, 1, 'string')
 	namespace:ArgCheck(settings, 2, 'table')
 
+	-- validate up front, the settings aren't registered until the addon has loaded
+	for _, setting in next, settings do
+		namespace:ArgCheck(setting.key, 2, 'string')
+		namespace:ArgCheck(setting.title, 2, 'string')
+		namespace:ArgCheck(setting.type, 2, 'string')
+		namespace:ArgCheck(setting.tooltip, 2, 'string|nil')
+		namespace:ArgAssert(setting.default ~= nil, 2, "setting '%s' must have a default", setting.key)
+
+		if setting.type == 'slider' then
+			namespace:ArgCheck(setting.minValue, 2, 'number')
+			namespace:ArgCheck(setting.maxValue, 2, 'number')
+			namespace:ArgCheck(setting.valueStep, 2, 'number|nil')
+			namespace:ArgCheck(setting.valueFormat, 2, 'string|function|nil')
+		elseif setting.type == 'menu' then
+			namespace:ArgCheck(setting.options, 2, 'table')
+		else
+			namespace:ArgAssert(setting.type == 'toggle' or setting.type == 'color', 2, "setting '%s' has invalid type '%s'", setting.key, setting.type)
+		end
+	end
+
 	-- ensure we only add the settings after savedvariables are available to the client
 	local _, isReady = C_AddOns.IsAddOnLoaded(addonName)
 	if isReady then
