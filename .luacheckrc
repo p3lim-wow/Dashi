@@ -25,13 +25,10 @@ globals = {
 read_globals = {
 	-- library
 	table = {fields = {'wipe', 'count'}},
-	string = {fields = {'join'}},
-	'strlenutf8',
 
 	-- FrameXML objects
 	'ColorPickerFrame',
 	'EventRegistry',
-	'GameEvent',
 	'GameTooltip',
 	'Menu',
 	'MinimalSliderWithSteppersMixin',
@@ -45,13 +42,9 @@ read_globals = {
 
 	-- FrameXML functions
 	'CreateColor',
-	'CreateDataProvider',
-	'CreateScrollBoxListGridView',
-	'CreateScrollBoxListLinearView',
 	'DevTools_Dump',
 	'DisplayTableInspectorWindow',
 	'GameTooltipDefaultContainer',
-	'GameTooltip_Hide',
 	'GenerateClosure',
 	'GenerateFlatClosure',
 	'SecondsFormatter',
