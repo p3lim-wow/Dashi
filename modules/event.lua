@@ -141,7 +141,7 @@ do -- regular events
 	Unregisters all [frame events](https://warcraft.wiki.gg/wiki/Events), or specifically from the `callback` function.
 	--]]
 	function eventMixin:UnregisterAllEvents(callback)
-		namespace:ArgCheck(callback, 2, 'function|nil')
+		namespace:ArgCheck(callback, 1, 'function|nil')
 
 		for event, cbs in next, eventCallbacks do
 			for _, data in next, cbs do
