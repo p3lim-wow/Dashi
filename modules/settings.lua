@@ -281,8 +281,8 @@ local function registerSettings(savedvariable, settings)
 
 	local keys = {}
 	local initializers = {}
-	local dependents = namespace:T()
-	local children = namespace:T()
+	local dependents = {}
+	local children = {}
 	for index, setting in next, settings do
 		local initializer = registerSetting(category, savedvariable, setting)
 		keys[setting.key] = index
@@ -296,25 +296,21 @@ local function registerSettings(savedvariable, settings)
 		end
 	end
 
-	if dependents:count() > 0 then
-		for key, requires in next, dependents do
-			-- check if there are bad dependencies
-			namespace:ArgAssert(not not keys[requires], 2, "setting '%s' can't depend on invalid setting '%s'", key, requires)
-			namespace:ArgAssert(settings[keys[requires]].type == 'toggle', 2, "setting '%s' can't depend on a non-toggle setting", key)
+	for key, requires in next, dependents do
+		-- check if there are bad dependencies
+		namespace:ArgAssert(not not keys[requires], 2, "setting '%s' can't depend on invalid setting '%s'", key, requires)
+		namespace:ArgAssert(settings[keys[requires]].type == 'toggle', 2, "setting '%s' can't depend on a non-toggle setting", key)
 
-			-- depend on "parent" setting
-			initializers[key]:SetParentInitializer(initializers[requires], GenerateClosure(isSettingEnabled, initializers[requires]))
-		end
+		-- depend on "parent" setting
+		initializers[key]:SetParentInitializer(initializers[requires], GenerateClosure(isSettingEnabled, initializers[requires]))
 	end
 
-	if children:count() > 0 then
-		for key, parent in next, children do
-			-- check if there are bad dependencies
-			namespace:ArgAssert(not not keys[parent], 2, "setting '%s' can't depend on invalid setting '%s'", key, parent)
+	for key, parent in next, children do
+		-- check if there are bad dependencies
+		namespace:ArgAssert(not not keys[parent], 2, "setting '%s' can't depend on invalid setting '%s'", key, parent)
 
-			-- set "parent" setting
-			initializers[key]:SetParentInitializer(initializers[parent], alwaysEnabled)
-		end
+		-- set "parent" setting
+		initializers[key]:SetParentInitializer(initializers[parent], alwaysEnabled)
 	end
 
 	-- sub-categories
