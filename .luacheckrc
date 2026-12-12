@@ -31,6 +31,7 @@ read_globals = {
 	'EventRegistry',
 	'GameTooltip',
 	'Menu',
+	'MenuTemplates',
 	'MinimalSliderWithSteppersMixin',
 	'ScrollUtil',
 	'Settings',

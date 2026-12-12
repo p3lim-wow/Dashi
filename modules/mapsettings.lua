@@ -85,6 +85,16 @@ local function menuTooltip(button, element)
 	tooltip:Show()
 end
 
+local function attachNewFeature(seen, key, button)
+	-- replicate the "new" filters in MENU_WORLD_MAP_TRACKING, but anchor to the button since
+	-- not all element types have a checkbox texture to anchor to
+	local tag = MenuTemplates.AttachNewFeatureFrame(button)
+	tag:SetPoint('RIGHT', button, 'LEFT')
+
+	-- the tag stays for the rest of the session, just like in the settings panel
+	seen[key] = true
+end
+
 local function registerMapSettings(savedvariable, settings)
 	if not namespace.registeredVariables then
 		-- these savedvariables are not handled by other means, let's deal with defaults and
@@ -103,7 +113,15 @@ local function registerMapSettings(savedvariable, settings)
 		namespace.registeredVariables = savedvariable
 	end
 
-	-- TODO: menus also has "new feature" flags/textures, see if we can hook into that
+	local seen, markSeen = namespace.getSeenSettings(namespace.registeredVariables)
+	local newKeys = {}
+	for _, setting in next, settings do
+		if markSeen then
+			seen[setting.key] = true
+		elseif not seen[setting.key] then
+			newKeys[setting.key] = true
+		end
+	end
 
 	Menu.ModifyMenu('MENU_WORLD_MAP_TRACKING', function(_, root)
 		root:CreateDivider()
@@ -152,6 +170,10 @@ local function registerMapSettings(savedvariable, settings)
 				element.tooltip = setting.tooltip
 				element:SetOnEnter(menuTooltip)
 				element:SetOnLeave(namespace.HideTooltip)
+			end
+
+			if element and newKeys[setting.key] then
+				element:AddInitializer(GenerateClosure(attachNewFeature, seen, setting.key))
 			end
 		end
 	end)
