@@ -1,0 +1,182 @@
+local addonName, namespace = ...
+
+local function formatCustom(fmt, value)
+	return fmt:format(value)
+end
+
+local function defaultSliderFormatter(value)
+	return value
+end
+
+-- sliders aren't supported in menus, so we create our own custom element
+local function resetSlider(frame)
+	frame.slider:UnregisterCallback('OnValueChanged', frame)
+	frame.slider:Release()
+end
+
+local function createSlider(root, name, getter, setter, minValue, maxValue, steps, formatter)
+	local element = root:CreateButton(name)
+	local subMenu = element:CreateFrame()
+	subMenu:AddResetter(resetSlider)
+	subMenu:AddInitializer(function(frame)
+		local slider = frame:AttachTemplate('MinimalSliderWithSteppersTemplate')
+		slider:SetPoint('TOPLEFT', 0, -1)
+		slider:SetSize(150, 25)
+		slider:RegisterCallback('OnValueChanged', setter, frame)
+		slider:Init(getter(), minValue, maxValue, (maxValue - minValue) / steps, {
+			[MinimalSliderWithSteppersMixin.Label.Right] = formatter or defaultSliderFormatter
+		})
+		frame.slider = slider -- ref for resetter
+
+		local pad = 30 -- for the label
+		return slider:GetWidth() + pad, slider:GetHeight()
+	end)
+
+	return element
+end
+
+local function colorPickerClick(data)
+	ColorPickerFrame:SetupColorPickerAndShow(data)
+end
+local function colorPickerChange(setting)
+	local r, g, b = ColorPickerFrame:GetColorRGB()
+	if #setting.default == 8 then
+		local a = ColorPickerFrame:GetColorAlpha()
+		namespace:SetOption(setting.key, namespace:CreateColor(r, g, b, a):GenerateHexColor())
+	else
+		namespace:SetOption(setting.key, namespace:CreateColor(r, g, b):GenerateHexColorNoAlpha())
+	end
+end
+local function colorPickerReset(setting, previousColor)
+	local color = namespace:CreateColor(previousColor)
+	if #setting.default == 8 then
+		namespace:SetOption(setting.key, color:GenerateHexColor())
+	else
+		namespace:SetOption(setting.key, color:GenerateHexColorNoAlpha())
+	end
+end
+
+local function menuGetter(setting, value)
+	return namespace:GetOption(setting.key) == value
+end
+local function menuSetter(setting, value)
+	namespace:SetOption(setting.key, value)
+end
+
+local function menuTooltip(button, element)
+	-- copied logic from MENU_WORLD_MAP_TRACKING filters
+	local tooltip = namespace:GetTooltip()
+	tooltip:ClearAllPoints()
+	tooltip:SetPoint('RIGHT', button, 'LEFT', -3, 0)
+	tooltip:SetOwner(button, 'ANCHOR_PRESERVE')
+	tooltip:ClearLines()
+	tooltip:AddLine(element.text, 1, 1, 1)
+	tooltip:AddLine(element.tooltip, nil, nil, nil, true)
+	tooltip:Show()
+end
+
+local function registerMapSettings(savedvariable, settings)
+	if not namespace.registeredVariables then
+		-- these savedvariables are not handled by other means, let's deal with defaults and
+		-- merging ourselves
+		if not _G[savedvariable] then
+			_G[savedvariable] = {}
+		end
+
+		for _, setting in next, settings do
+			-- merge or default
+			if _G[savedvariable][setting.key] == nil then
+				_G[savedvariable][setting.key] = setting.default
+			end
+		end
+
+		namespace.registeredVariables = savedvariable
+	end
+
+	-- TODO: menus also has "new feature" flags/textures, see if we can hook into that
+
+	Menu.ModifyMenu('MENU_WORLD_MAP_TRACKING', function(_, root)
+		root:CreateDivider()
+		root:CreateTitle((addonName:gsub('(%l)(%u)', '%1 %2')) .. HEADER_COLON)
+
+		for _, setting in next, settings do
+			local element
+			if setting.type == 'toggle' then
+				element = root:CreateCheckbox(setting.title, function()
+					return namespace:GetOption(setting.key)
+				end, function()
+					namespace:SetOption(setting.key, not namespace:GetOption(setting.key))
+				end)
+			elseif setting.type == 'slider' then
+				local formatter
+				if type(setting.valueFormat) == 'string' then
+					formatter = GenerateClosure(formatCustom, setting.valueFormat)
+				elseif type(setting.valueFormat) == 'function' then
+					formatter = setting.valueFormat
+				else
+					formatter = defaultSliderFormatter
+				end
+
+				element = createSlider(root, setting.title, function()
+					return namespace:GetOption(setting.key)
+				end, function(_, value)
+					namespace:SetOption(setting.key, value)
+				end, setting.minValue, setting.maxValue, setting.valueStep or 1, formatter)
+			elseif setting.type == 'color' then
+				local value = namespace:GetOption(setting.key)
+				local r, g, b, a = namespace:CreateColor(value):GetRGBA()
+				element = root:CreateColorSwatch(setting.title, colorPickerClick, {
+					swatchFunc = GenerateClosure(colorPickerChange, setting),
+					opacityFunc = GenerateClosure(colorPickerChange, setting),
+					cancelFunc = GenerateClosure(colorPickerReset, setting),
+					r = r,
+					g = g,
+					b = b,
+					opacity = a,
+					hasOpacity = #value == 8,
+				})
+			elseif setting.type == 'menu' then
+				element = root:CreateButton(setting.title)
+				for _, option in next, setting.options do
+					element:CreateRadio(
+						option.label,
+						GenerateClosure(menuGetter, setting),
+						GenerateClosure(menuSetter, setting),
+						option.value
+					)
+				end
+			end
+
+			if element and setting.tooltip then
+				element.tooltip = setting.tooltip
+				element:SetOnEnter(menuTooltip)
+				element:SetOnLeave(namespace.HideTooltip)
+			end
+		end
+	end)
+end
+
+--[[ namespace:RegisterMapSettings(_savedvariable_, _settings_) ![](https://img.shields.io/badge/function-blue)
+Registers a set of `settings` to inject into the world map tracking menu.  
+The values will be stored by the `settings`' objects' `key` in `savedvariables`.
+
+The `settings` object is identical to the one for [namespace:RegisterSetting()](#namespaceregistersettingssavedvariables-settings-).
+--]]
+function namespace:RegisterMapSettings(savedvariable, settings)
+	namespace:ArgCheck(savedvariable, 1, 'string')
+	namespace:ArgCheck(settings, 2, 'table')
+
+	-- ensure we only add the settings after savedvariables are available to the client
+	local _, isReady = C_AddOns.IsAddOnLoaded(addonName)
+	if isReady then
+		registerMapSettings(savedvariable, settings)
+	else
+		-- don't abuse OnLoad internally
+		namespace:RegisterEvent('ADDON_LOADED', function(_, name)
+			if name == addonName then
+				registerMapSettings(savedvariable, settings)
+				return true -- unregister
+			end
+		end)
+	end
+end

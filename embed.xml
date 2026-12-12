@@ -9,7 +9,9 @@
 	<Script file='modules/locale.lua'/>
 	<Script file='modules/load.lua'/>
 	<Script file='modules/widgets.lua'/>
+	<Script file='modules/options.lua'/>
 	<Script file='modules/settings.lua'/>
+	<Script file='modules/mapsettings.lua'/>
 	<Script file='modules/library.lua'/>
 	<Script file='modules/misc.lua'/>
 </Ui>
