@@ -38,6 +38,7 @@ read_globals = {
 	'ScrollUtil',
 	'Settings',
 	'SettingsPanel',
+	'SettingsListElementMixin',
 	'TextureLoadingGroupMixin',
 	'TooltipComparisonManager',
 	'UIParent',
@@ -93,4 +94,5 @@ read_globals = {
 	'UnitName',
 	'debugstack',
 	'geterrorhandler',
+	'hooksecurefunc',
 }

@@ -107,39 +107,6 @@ local function registerSetting(category, savedvariable, info)
 		return
 	end
 
-	-- if info.firstInstall then
-	-- 	-- we don't want to add "new" tags to a freshly installed addon
-	-- 	_G[savedvariable][info.key .. '_seen'] = true
-	-- elseif not _G[savedvariable][info.key .. '_seen'] then
-	-- 	-- add new tag to the settings panel until it's been observed by the player
-	-- 	-- possibly tainty, definitely  ugly
-	-- 	local version = GetBuildInfo()
-	-- 	if not NewSettings[version] then
-	-- 		NewSettings[version] = {}
-	-- 	end
-
-	-- 	table.insert(NewSettings[version], uniqueKey)
-
-	-- 	-- remove once seen
-	-- 	EventRegistry:RegisterCallback('Settings.CategoryChanged', function(_, cat)
-	-- 		if cat == category and not _G[savedvariable][info.key .. '_seen'] then
-	-- 			_G[savedvariable][info.key .. '_seen'] = true
-
-	-- 			local settingIndex
-	-- 			for index, key in next, NewSettings[version] do
-	-- 				if key == uniqueKey then
-	-- 					settingIndex = index
-	-- 					break
-	-- 				end
-	-- 			end
-
-	-- 			if settingIndex then
-	-- 				table.remove(NewSettings[version], settingIndex)
-	-- 			end
-	-- 		end
-	-- 	end)
-	-- end
-
 	-- callback when settings change something
 	setting:SetValueChangedCallback(onSettingChanged)
 
@@ -151,6 +118,119 @@ local function registerSetting(category, savedvariable, info)
 	namespace:TriggerOptionCallback(info.key, setting:GetValue())
 
 	return initializer
+end
+
+local trackNewSetting; do
+	-- Blizzard's own "new" tags are driven by the global NewSettings table, but touching that
+	-- taints the game menu, so instead we hook the settings UI and show the tags ourselves
+	local newInitializers = {} -- tagged for the whole session, even after being seen
+	local unseenCategories = {} -- [category] = {[key] = seenTable}
+	local trackedCategories = {} -- categories (and their parents) we manage tags for
+	local owner = {}
+
+	local function hasUnseenSettings(category)
+		if unseenCategories[category] then
+			return true
+		end
+
+		for _, subcategory in next, category:GetSubcategories() do
+			if unseenCategories[subcategory] then
+				return true
+			end
+		end
+
+		return false
+	end
+
+	local function updateSettingTag(frame, initializer)
+		if newInitializers[initializer] then
+			frame.NewFeature:Show()
+		end
+	end
+
+	local function updateCategoryTag(button)
+		local elementData = button:GetElementData()
+		local category = elementData and elementData.data and elementData.data.category
+		if not (category and trackedCategories[category] and button.NewFeature) then
+			return
+		end
+
+		local tag = button.NewFeature
+		local isShown = hasUnseenSettings(category) and not not (tag.BGLabel and tag.Label)
+		if isShown then
+			-- replicate SettingsCategoryListButtonMixin:RefreshNewFeature
+			tag.BGLabel:SetPoint('RIGHT', 0.5, -0.5)
+			tag.Label:SetPoint('RIGHT', 0, 0)
+		end
+
+		tag:SetShown(isShown)
+	end
+
+	local hookedButtons = {}
+	local function hookCategoryButton(button)
+		-- category list buttons get their mixin copied on creation, so hook each instance instead
+		if button.RefreshNewFeature and not hookedButtons[button] then
+			hookedButtons[button] = true
+			hooksecurefunc(button, 'RefreshNewFeature', updateCategoryTag)
+			updateCategoryTag(button)
+		end
+	end
+
+	local function onCategoryButtonInitialized(_, button)
+		hookCategoryButton(button)
+	end
+
+	local function onCategoryChanged(_, category)
+		local keys = unseenCategories[category]
+		if keys then
+			for key, seen in next, keys do
+				seen[key] = true
+			end
+
+			unseenCategories[category] = nil
+
+			SettingsPanel:GetCategoryList().ScrollBox:ForEachFrame(updateCategoryTag)
+		end
+	end
+
+	local isHooked
+	local function hookSettingsPanel()
+		if isHooked then
+			return
+		end
+		isHooked = true
+
+		-- every control calls SettingsListElementMixin.Init through the mixin table at runtime,
+		-- so this covers all setting types, including frames that already exist
+		hooksecurefunc(SettingsListElementMixin, 'Init', updateSettingTag)
+
+		local scrollBox = SettingsPanel:GetCategoryList().ScrollBox
+		scrollBox:ForEachFrame(hookCategoryButton)
+		ScrollUtil.AddInitializedFrameCallback(scrollBox, onCategoryButtonInitialized, owner)
+
+		EventRegistry:RegisterCallback('Settings.CategoryChanged', onCategoryChanged, owner)
+	end
+
+	function trackNewSetting(category, initializer, seen, key, markSeen)
+		if markSeen then
+			seen[key] = true
+		elseif not seen[key] then
+			newInitializers[initializer] = true
+
+			if not unseenCategories[category] then
+				unseenCategories[category] = {}
+			end
+			unseenCategories[category][key] = seen
+
+			trackedCategories[category] = true
+			local parent = category:GetParentCategory()
+			if parent then
+				trackedCategories[parent] = true
+			end
+
+			hookSettingsPanel()
+		end
+	end
 end
 
 local function isSettingEnabled(parentInitializer)
@@ -168,11 +248,18 @@ local function registerSettings(savedvariable, settings)
 	Settings.RegisterAddOnCategory(category)
 	settingsCategoryID = category:GetID()
 
-	-- local firstInstall
 	if not _G[savedvariable] then
 		-- for some dumb reason RegisterAddOnSetting doesn't initialize the savedvariables table
 		_G[savedvariable] = {}
-		-- firstInstall = true
+	end
+
+	local seen = _G[savedvariable]._seen
+	local markSeen = not seen
+	if markSeen then
+		-- we don't want to add "new" tags to a freshly installed addon, nor to existing
+		-- installs that predate tracking which settings have been seen
+		seen = {}
+		_G[savedvariable]._seen = seen
 	end
 
 	local keys = {}
@@ -180,13 +267,10 @@ local function registerSettings(savedvariable, settings)
 	local dependents = namespace:T()
 	local children = namespace:T()
 	for index, setting in next, settings do
-		-- if firstInstall then
-		-- 	setting.firstInstall = true
-		-- end
-
 		local initializer = registerSetting(category, savedvariable, setting)
 		keys[setting.key] = index
 		initializers[setting.key] = initializer
+		trackNewSetting(category, initializer, seen, setting.key, markSeen)
 
 		if setting.requires then
 			dependents[setting.key] = setting.requires
@@ -221,7 +305,8 @@ local function registerSettings(savedvariable, settings)
 		if info.settings then
 			local child = Settings.RegisterVerticalLayoutSubcategory(category, info.name)
 			for _, setting in next, info.settings do
-				registerSetting(child, savedvariable, setting)
+				local initializer = registerSetting(child, savedvariable, setting)
+				trackNewSetting(child, initializer, seen, setting.key, markSeen)
 			end
 		elseif info.callback then
 			local frame, canvas = createCanvas(info.name)
