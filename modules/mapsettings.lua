@@ -73,6 +73,52 @@ local function menuSetter(setting, value)
 	namespace:SetOption(setting.key, value)
 end
 
+-- the keys of this table define which setting types are valid
+local createElement = {}
+function createElement.toggle(root, setting)
+	return root:CreateCheckbox(setting.title, function()
+		return namespace:GetOption(setting.key)
+	end, function()
+		namespace:SetOption(setting.key, not namespace:GetOption(setting.key))
+	end)
+end
+
+function createElement.slider(root, setting)
+	return createSlider(root, setting.title, function()
+		return namespace:GetOption(setting.key)
+	end, function(_, value)
+		namespace:SetOption(setting.key, value)
+	end, setting.minValue, setting.maxValue, setting.valueStep or 1, getSliderFormatter(setting.valueFormat))
+end
+
+function createElement.color(root, setting)
+	local value = namespace:GetOption(setting.key)
+	local r, g, b, a = namespace:CreateColor(value):GetRGBA()
+	return root:CreateColorSwatch(setting.title, colorPickerClick, {
+		swatchFunc = GenerateClosure(colorPickerChange, setting),
+		opacityFunc = GenerateClosure(colorPickerChange, setting),
+		cancelFunc = GenerateClosure(colorPickerReset, setting),
+		r = r,
+		g = g,
+		b = b,
+		opacity = a,
+		hasOpacity = #value == 8,
+	})
+end
+
+function createElement.menu(root, setting)
+	local element = root:CreateButton(setting.title)
+	for _, option in next, setting.options do
+		element:CreateRadio(
+			option.label,
+			GenerateClosure(menuGetter, setting),
+			GenerateClosure(menuSetter, setting),
+			option.value
+		)
+	end
+	return element
+end
+
 local function menuTooltip(button, element)
 	-- copied logic from MENU_WORLD_MAP_TRACKING filters
 	local tooltip = namespace:GetTooltip()
@@ -128,51 +174,15 @@ local function registerMapSettings(savedvariable, settings)
 		root:CreateTitle((addonName:gsub('(%l)(%u)', '%1 %2')) .. HEADER_COLON)
 
 		for _, setting in next, settings do
-			local element
-			if setting.type == 'toggle' then
-				element = root:CreateCheckbox(setting.title, function()
-					return namespace:GetOption(setting.key)
-				end, function()
-					namespace:SetOption(setting.key, not namespace:GetOption(setting.key))
-				end)
-			elseif setting.type == 'slider' then
-				element = createSlider(root, setting.title, function()
-					return namespace:GetOption(setting.key)
-				end, function(_, value)
-					namespace:SetOption(setting.key, value)
-				end, setting.minValue, setting.maxValue, setting.valueStep or 1, getSliderFormatter(setting.valueFormat))
-			elseif setting.type == 'color' then
-				local value = namespace:GetOption(setting.key)
-				local r, g, b, a = namespace:CreateColor(value):GetRGBA()
-				element = root:CreateColorSwatch(setting.title, colorPickerClick, {
-					swatchFunc = GenerateClosure(colorPickerChange, setting),
-					opacityFunc = GenerateClosure(colorPickerChange, setting),
-					cancelFunc = GenerateClosure(colorPickerReset, setting),
-					r = r,
-					g = g,
-					b = b,
-					opacity = a,
-					hasOpacity = #value == 8,
-				})
-			elseif setting.type == 'menu' then
-				element = root:CreateButton(setting.title)
-				for _, option in next, setting.options do
-					element:CreateRadio(
-						option.label,
-						GenerateClosure(menuGetter, setting),
-						GenerateClosure(menuSetter, setting),
-						option.value
-					)
-				end
-			end
+			local element = createElement[setting.type](root, setting)
 
-			if element and setting.tooltip then
+			if setting.tooltip then
 				element.tooltip = setting.tooltip
 				element:SetOnEnter(menuTooltip)
 				element:SetOnLeave(namespace.HideTooltip)
 			end
 
-			if element and newKeys[setting.key] then
+			if newKeys[setting.key] then
 				element:AddInitializer(GenerateClosure(attachNewFeature, seen, setting.key))
 			end
 		end
@@ -196,6 +206,7 @@ function namespace:RegisterMapSettings(savedvariable, settings)
 		namespace:ArgCheck(setting.type, 2, 'string')
 		namespace:ArgCheck(setting.tooltip, 2, 'string|nil')
 		namespace:ArgAssert(setting.default ~= nil, 2, "setting '%s' must have a default", setting.key)
+		namespace:ArgAssert(not not createElement[setting.type], 2, "setting '%s' has invalid type '%s'", setting.key, setting.type)
 
 		if setting.type == 'slider' then
 			namespace:ArgCheck(setting.minValue, 2, 'number')
@@ -204,8 +215,6 @@ function namespace:RegisterMapSettings(savedvariable, settings)
 			namespace:ArgCheck(setting.valueFormat, 2, 'string|function|nil')
 		elseif setting.type == 'menu' then
 			namespace:ArgCheck(setting.options, 2, 'table')
-		else
-			namespace:ArgAssert(setting.type == 'toggle' or setting.type == 'color', 2, "setting '%s' has invalid type '%s'", setting.key, setting.type)
 		end
 	end
 
