@@ -59,6 +59,7 @@ local tooltip; do
 		if not tooltip then
 			tooltip = CreateFrame('GameTooltip', addonName .. 'Tooltip', UIParent, 'GameTooltipTemplate')
 			tooltip:SetFrameStrata('TOOLTIP')
+			-- can't hide GameTooltip when ours shows, it taints
 			-- tooltip:HookScript('OnShow', GenerateFlatClosure(GameTooltip.Hide, GameTooltip))
 			tooltip.RefreshDataNextUpdate = refreshTooltip
 
