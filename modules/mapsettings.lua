@@ -8,6 +8,16 @@ local function defaultSliderFormatter(value)
 	return value
 end
 
+local function getSliderFormatter(valueFormat)
+	if type(valueFormat) == 'string' then
+		return GenerateClosure(formatCustom, valueFormat)
+	elseif type(valueFormat) == 'function' then
+		return valueFormat
+	else
+		return defaultSliderFormatter
+	end
+end
+
 -- sliders aren't supported in menus, so we create our own custom element
 local function resetSlider(frame)
 	frame.slider:UnregisterCallback('OnValueChanged', frame)
@@ -108,20 +118,11 @@ local function registerMapSettings(savedvariable, settings)
 					namespace:SetOption(setting.key, not namespace:GetOption(setting.key))
 				end)
 			elseif setting.type == 'slider' then
-				local formatter
-				if type(setting.valueFormat) == 'string' then
-					formatter = GenerateClosure(formatCustom, setting.valueFormat)
-				elseif type(setting.valueFormat) == 'function' then
-					formatter = setting.valueFormat
-				else
-					formatter = defaultSliderFormatter
-				end
-
 				element = createSlider(root, setting.title, function()
 					return namespace:GetOption(setting.key)
 				end, function(_, value)
 					namespace:SetOption(setting.key, value)
-				end, setting.minValue, setting.maxValue, setting.valueStep or 1, formatter)
+				end, setting.minValue, setting.maxValue, setting.valueStep or 1, getSliderFormatter(setting.valueFormat))
 			elseif setting.type == 'color' then
 				local value = namespace:GetOption(setting.key)
 				local r, g, b, a = namespace:CreateColor(value):GetRGBA()
