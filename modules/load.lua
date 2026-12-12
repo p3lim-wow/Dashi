@@ -17,19 +17,24 @@ function namespace:HookAddOn(addonName, callback)
 	namespace:ArgCheck(callback, 2, 'function')
 
 	if C_AddOns.IsAddOnLoaded(addonName) then
-		callback()
+		xpcall(callback, geterrorhandler())
 	else
-		table.insert(addonCallbacks, {
-			addonName = addonName,
-			callback = callback,
-		})
+		if not addonCallbacks[addonName] then
+			addonCallbacks[addonName] = {}
+		end
+
+		table.insert(addonCallbacks[addonName], callback)
 	end
 end
 
 namespace:RegisterEvent('ADDON_LOADED', function(self, addonName)
-	for _, info in next, addonCallbacks do
-		if info.addonName == addonName then
-			xpcall(info.callback, geterrorhandler())
+	local callbacks = addonCallbacks[addonName]
+	if callbacks then
+		-- addons only load once, so the hooks can be discarded
+		addonCallbacks[addonName] = nil
+
+		for _, callback in ipairs(callbacks) do
+			xpcall(callback, geterrorhandler())
 		end
 	end
 end)
