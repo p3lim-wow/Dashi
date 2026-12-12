@@ -67,45 +67,55 @@ local function getSliderFormatter(valueFormat)
 	end
 end
 
+-- the keys of this table define which setting types are valid
+local createInitializer = {}
+function createInitializer.toggle(category, setting, info)
+	return Settings.CreateCheckbox(category, setting, info.tooltip)
+end
+
+function createInitializer.slider(category, setting, info)
+	local options = Settings.CreateSliderOptions(info.minValue, info.maxValue, info.valueStep or 1)
+	options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, getSliderFormatter(info.valueFormat))
+
+	return Settings.CreateSlider(category, setting, options, info.tooltip)
+end
+
+function createInitializer.menu(category, setting, info)
+	local options = function()
+		local container = Settings.CreateControlTextContainer()
+		for _, option in next, info.options do
+			container:Add(option.value, option.label)
+		end
+		return container:GetData()
+	end
+
+	return Settings.CreateDropdown(category, setting, options, info.tooltip)
+end
+
+function createInitializer.color(category, setting, info)
+	return Settings.CreateColorSwatch(category, setting, info.tooltip)
+end
+
 local function registerSetting(category, savedvariable, info)
 	namespace:ArgCheck(info.key, 3, 'string')
 	namespace:ArgCheck(info.title, 3, 'string')
 	namespace:ArgCheck(info.type, 3, 'string')
 	namespace:ArgCheck(info.requires, 3, 'string|nil')
 	namespace:ArgAssert(info.default ~= nil, 3, 'default must be set')
+	namespace:ArgAssert(not not createInitializer[info.type], 3, "setting '%s' has invalid type '%s'", info.key, info.type)
 
-	local uniqueKey = savedvariable .. '_' .. info.key
-	local setting = Settings.RegisterAddOnSetting(category, uniqueKey, info.key, _G[savedvariable], type(info.default), info.title, info.default)
-
-	local initializer
-	if info.type == 'toggle' then
-		initializer = Settings.CreateCheckbox(category, setting, info.tooltip)
-	elseif info.type == 'slider' then
+	-- validate everything before registering, so a bad setting doesn't leave a half-registered one
+	if info.type == 'slider' then
 		namespace:ArgCheck(info.minValue, 3, 'number')
 		namespace:ArgCheck(info.maxValue, 3, 'number')
 		namespace:ArgCheck(info.valueFormat, 3, 'string|function|nil')
-
-		local options = Settings.CreateSliderOptions(info.minValue, info.maxValue, info.valueStep or 1)
-		options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, getSliderFormatter(info.valueFormat))
-
-		initializer = Settings.CreateSlider(category, setting, options, info.tooltip)
 	elseif info.type == 'menu' then
 		namespace:ArgCheck(info.options, 3, 'table')
-
-		local options = function()
-			local container = Settings.CreateControlTextContainer()
-			for _, option in next, info.options do
-				container:Add(option.value, option.label)
-			end
-			return container:GetData()
-		end
-
-		initializer = Settings.CreateDropdown(category, setting, options, info.tooltip)
-	elseif info.type == 'color' then
-		initializer = Settings.CreateColorSwatch(category, setting, info.tooltip)
-	else
-		namespace:ArgAssert(false, 3, "setting '%s' has invalid type '%s'", info.key, info.type)
 	end
+
+	local uniqueKey = savedvariable .. '_' .. info.key
+	local setting = Settings.RegisterAddOnSetting(category, uniqueKey, info.key, _G[savedvariable], type(info.default), info.title, info.default)
+	local initializer = createInitializer[info.type](category, setting, info)
 
 	-- callback when settings change something
 	setting:SetValueChangedCallback(onSettingChanged)
